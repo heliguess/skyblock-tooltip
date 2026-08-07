@@ -133,6 +133,7 @@ function shadowColor(hex){
 }
 
 const RARITIES = [
+  { key:'DEFAULT', label: 'DEFAULT', code: 'f'},
   { key:'COMMON', label:'COMMON', code:'f' },
   { key:'UNCOMMON', label:'UNCOMMON', code:'a' },
   { key:'RARE', label:'RARE', code:'9' },
@@ -1552,6 +1553,27 @@ const GLYPH_DATA = [
   { char: '', name: 'Social', category: 'skills' },
   { char: '', name: 'Hunting', category: 'skills' },
 
+  { char: '❁', name: 'Strength', category: 'stats-old' },
+  { char: '❤', name: 'Health', category: 'stats-old' },
+  { char: '❈', name: 'Defense', category: 'stats-old' },
+  { char: '❂', name: 'True Defense', category: 'stats-old' },
+  { char: '✦', name: 'Speed / Mining Gemstone Slot', category: 'stats-old' },
+  { char: '✎', name: 'Intelligence', category: 'stats-old' },
+  { char: '☣', name: 'Crit Chance', category: 'stats-old' },
+  { char: '☠', name: 'Crit Damage / Offensive Gemstone Slot', category: 'stats-old' },
+  { char: '⚔', name: 'Bonus Attack Speed / Combat Gemstone Slot', category: 'stats-old' },
+  { char: '⫽', name: 'Ferocity', category: 'stats-old' },
+  { char: '✯', name: 'Magic Find / Starred Mob', category: 'stats-old' },
+  { char: '♣', name: 'Pet Luck', category: 'stats-old' },
+  { char: '๑', name: 'Ability Damage', category: 'stats-old' },
+  { char: '⸕', name: 'Mining Speed', category: 'stats-old' },
+  { char: '✧', name: 'Pristine', category: 'stats-old' },
+  { char: '☘', name: 'Fortune', category: 'stats-old' },
+  { char: 'ʬ', name: 'Overflow Mana', category: 'stats-old' },
+  { char: '♨', name: 'Vitality / Heat', category: 'stats-old' },
+  { char: '☂', name: 'Fishing Speed', category: 'stats-old' },
+  { char: '❣', name: 'Health Regen', category: 'stats-old' },
+
   { char: '', name: 'Fragged', category: 'name' },
   { char: '✪', name: 'Star', category: 'name' },
   { char: '➊', name: 'Master Star 1', category: 'name' },
@@ -1585,6 +1607,7 @@ const GLYPH_DATA = [
   { char: '', name: 'Wither', category: 'mobs' },
   { char: '', name: 'Woodland', category: 'mobs' },
 
+  { char: '᠅', name: 'Mithril/Gemstone Powder', category: 'symbols' },
   { char: '', name: 'Left Arrow', category: 'symbols' },
   { char: '', name: 'Right Arrow', category: 'symbols' },
   { char: '', name: 'Up Arrow', category: 'symbols' },
