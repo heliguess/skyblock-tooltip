@@ -87,7 +87,7 @@ const HYPIXEL_GLYPH_OFFSET_X = 0.54;
 const HYPIXEL_GLYPH_OFFSET_Y = 0.2;
 const HYPIXEL_GLYPH_SPACING = 1;
 
-function bitmap(obj, resolveImage = imageUrl, overwrite = true, scale = 1, offsetX = 0, offsetY = 0, spacing = 0) {
+function bitmap(obj, resolveImage = imageUrl, overwrite = true, scale = 1, offsetX = 0, offsetY = 0, spacing = 0, fitHeight = false) {
   const ascent = obj.ascent;
   const height = obj.height ?? 8;
   const image = resolveImage(obj.file);
@@ -114,6 +114,7 @@ function bitmap(obj, resolveImage = imageUrl, overwrite = true, scale = 1, offse
         xOffset: offsetX,
         yOffset: offsetY,
         spacing: spacing,
+        fitHeight: fitHeight,
       };
       column++;
     }
@@ -130,7 +131,7 @@ function loadFont(definition, scale = 1, offsetX = 0, offsetY = 0, spacing = 0) 
 
   for (const definition of definitions) {
     for (const provider of definition.providers) {
-      TypeHandlers[provider.type]?.(provider, imageUrl, true, scale, offsetX, offsetY, spacing);
+      TypeHandlers[provider.type]?.(provider, imageUrl, true, scale, offsetX, offsetY, spacing, true);
     }
   }
 }
@@ -306,8 +307,11 @@ async function preloadImageDimensions() {
   for (const mapping of Object.values(FontMappings)) {
     const dims = ImageDimensions[mapping.image];
     const scale = mapping.scale ?? 1;
-    mapping.pixelWidth = (mapping.u1 - mapping.u0) * dims.width * scale;
-    mapping.pixelHeight = (mapping.v1 - mapping.v0) * dims.height * scale;
+    const cellWidth = (mapping.u1 - mapping.u0) * dims.width;
+    const cellHeight = (mapping.v1 - mapping.v0) * dims.height;
+    const fit = mapping.fitHeight && mapping.height ? mapping.height / cellHeight : 1;
+    mapping.pixelWidth = cellWidth * fit * scale;
+    mapping.pixelHeight = cellHeight * fit * scale;
   }
 }
 

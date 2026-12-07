@@ -99,8 +99,9 @@ html, body {
   border-color: var(--accent);
 }
 
-.cog-btn svg {
-  display: block;
+.cog-btn i {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .colors-btn {
@@ -230,6 +231,23 @@ select:focus {
 
 .reset-cfg-btn:hover {
   background: var(--border);
+}
+
+#sideSkinRow {
+  display: none;
+}
+
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.config-section label {
+  font-size: 11px;
+  color: var(--text);
 }
 
 .config-panel-header {
@@ -733,4 +751,33 @@ textarea {
   height: 20px;
   image-rendering: pixelated;
   pointer-events: none;
+}
+
+.side-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+
+.side-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-setting input[type="number"] {
+  width: 75px;
+  background: var(--crust);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.side-setting input[type="number"]:focus {
+  outline: none;
+  border-color: var(--accent);
 }

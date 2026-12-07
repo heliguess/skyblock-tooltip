@@ -528,9 +528,9 @@ function computeTooltipModel(){
     ? `&${rarity.code}&l${rarity.label} ${itemType}` 
     : `&${rarity.code}&l${rarity.label}`;
 
-    if (isRecombobulated) {
-      footerText = `&${rarity.code}&l&ka&${rarity.code}&l ${rarity.label}${itemType ? ' ' + itemType : ''} &${rarity.code}&l&ka`;
-    }
+  if (isRecombobulated) {
+    footerText = `&${rarity.code}&l&ka&${rarity.code}&l ${rarity.label}${itemType ? ' ' + itemType : ''} &${rarity.code}&l&ka`;
+  }
     
   const allLines = [nameSegs, ...loreSegs];
   if (showFooter){
@@ -558,36 +558,60 @@ function computeTooltipModel(){
   const cw = Math.ceil(contentWidth + config.padding * 2);
   const ch = Math.ceil(contentHeight + config.padding * 2 - vOffset);
 
-  return { config, rarity, allLines, cw, ch, vOffset, contentHeight };
+  const sideImageType = document.getElementById('sideImageType')?.value || 'none';
+  const iconSize = parseInt(document.getElementById('sideImageSize')?.value || '48', 10);
+  const iconGap = parseInt(document.getElementById('sideImageGap')?.value || '8', 10);
+
+  const hasIcon = sideImageType !== 'none' && currentSideImage !== null;
+  
+  const totalCw = hasIcon ? (cw + iconSize + iconGap) : cw;
+  const totalCh = hasIcon ? Math.max(ch, iconSize) : ch;
+
+  const tooltipX = hasIcon ? (iconSize + iconGap) : 0;
+  const tooltipY = hasIcon ? Math.floor((totalCh - ch) / 2) : 0;
+  const iconX = 0;
+  const iconY = hasIcon ? Math.floor((totalCh - iconSize) / 2) : 0;
+
+  return { 
+    config, rarity, allLines, cw, ch, vOffset, contentHeight, 
+    totalCw, totalCh, tooltipX, tooltipY, iconX, iconY, hasIcon, iconSize 
+  };
 }
 
 async function drawTooltip(targetCtx, model, scale){
-  const { config, rarity, allLines, cw, ch, vOffset, contentHeight } = model;
+  const { 
+    config, rarity, allLines, cw, ch, vOffset, contentHeight, 
+    totalCw, totalCh, tooltipX, tooltipY, iconX, iconY, hasIcon, iconSize 
+  } = model;
 
   targetCtx.setTransform(scale, 0, 0, scale, 0, 0);
   targetCtx.imageSmoothingEnabled = false;
-  targetCtx.clearRect(0,0,cw,ch);
+  targetCtx.clearRect(0, 0, totalCw, totalCh);
+
+  if (hasIcon && currentSideImage) {
+    targetCtx.drawImage(currentSideImage, iconX, iconY, iconSize, iconSize);
+  }
 
   const { bg, frame } = getBackgroundLayers(currentRarity);
   if (bg) {
-    drawNineSlice(targetCtx, bg, 0, 0, cw, ch, config.sourceBorderPx, config.borderSize);
+    drawNineSlice(targetCtx, bg, tooltipX, tooltipY, cw, ch, config.sourceBorderPx, config.borderSize);
   }
   if (frame) {
-    drawNineSlice(targetCtx, frame, 0, 0, cw, ch, config.sourceBorderPx, config.borderSize);
+    drawNineSlice(targetCtx, frame, tooltipX, tooltipY, cw, ch, config.sourceBorderPx, config.borderSize);
   }
 
   targetCtx.save();
   targetCtx.beginPath();
-  targetCtx.rect(config.padding, config.padding - vOffset, cw - config.padding * 2, contentHeight);
+  targetCtx.rect(tooltipX + config.padding, tooltipY + config.padding - vOffset, cw - config.padding * 2, contentHeight);
   targetCtx.clip();
 
   targetCtx.textBaseline = 'top';
   
-  let y = config.padding - vOffset;
+  let y = tooltipY + config.padding - vOffset;
   for (let idx = 0; idx < allLines.length; idx++) {
     const segs = allLines[idx];
-    await drawLine(targetCtx, segs, config.padding, y, true, config, idx);
-    await drawLine(targetCtx, segs, config.padding, y, false, config, idx);
+    await drawLine(targetCtx, segs, tooltipX + config.padding, y, true, config, idx);
+    await drawLine(targetCtx, segs, tooltipX + config.padding, y, false, config, idx);
     y += config.lineHeight;
     
     if (idx === 0 && allLines.length > 1) {
@@ -619,27 +643,27 @@ async function runPreviewRender(model, previewScale) {
   }
 }
 
-function renderWithModel(model){
-  const { config, cw, ch } = model;
+function renderWithModel(model) {
+  const { config, totalCw, totalCh } = model;
 
   const dpr = window.devicePixelRatio || 1;
   const previewScale = Math.ceil(Math.max(1, config.previewZoom * dpr));
 
-  const sizeChanged = (cw !== lastCw || ch !== lastCh);
+  const sizeChanged = (totalCw !== lastCw || totalCh !== lastCh);
   const scaleChanged = (previewScale !== lastScale);
   const zoomChanged = (config.previewZoom !== lastZoom);
   
   if (sizeChanged || scaleChanged) {
-    canvas.width = cw * previewScale;
-    canvas.height = ch * previewScale;
-    lastCw = cw;
-    lastCh = ch;
+    canvas.width = totalCw * previewScale;
+    canvas.height = totalCh * previewScale;
+    lastCw = totalCw;
+    lastCh = totalCh;
     lastScale = previewScale;
   }
 
   if (sizeChanged || zoomChanged) {
-    canvas.style.width = (cw * config.previewZoom) + 'px';
-    canvas.style.height = (ch * config.previewZoom) + 'px';
+    canvas.style.width = (totalCw * config.previewZoom) + 'px';
+    canvas.style.height = (totalCh * config.previewZoom) + 'px';
     lastZoom = config.previewZoom;
   }
 
@@ -730,11 +754,6 @@ if (colorsBtn && colorsPanel) {
   });
 }
 
-document.addEventListener('click', () => {
-  if (configPanel) configPanel.classList.remove('show');
-  if (colorsPanel) colorsPanel.classList.remove('show');
-});
-
 if (closeConfigBtn && configPanel) {
   closeConfigBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -809,12 +828,12 @@ wireInputIds.forEach(id => {
 
 document.getElementById('downloadBtn').addEventListener('click', async () => {
   const model = computeTooltipModel();
-  const { cw, ch } = model;
+  const { totalCw, totalCh } = model;
   const pixelScale = parseInt(document.getElementById('pixelScale').value, 10);
 
   const exportCanvas = document.createElement('canvas');
-  exportCanvas.width = cw * pixelScale;
-  exportCanvas.height = ch * pixelScale;
+  exportCanvas.width = totalCw * pixelScale;
+  exportCanvas.height = totalCh * pixelScale;
   const exportCtx = exportCanvas.getContext('2d');
 
   await drawTooltip(exportCtx, model, pixelScale);
@@ -828,12 +847,12 @@ document.getElementById('downloadBtn').addEventListener('click', async () => {
 
 document.getElementById('downloadStaticWebpBtn').addEventListener('click', async () => {
   const model = computeTooltipModel();
-  const { cw, ch } = model;
+  const { totalCw, totalCh } = model;
   const pixelScale = parseInt(document.getElementById('pixelScale').value, 10);
 
   const exportCanvas = document.createElement('canvas');
-  exportCanvas.width = cw * pixelScale;
-  exportCanvas.height = ch * pixelScale;
+  exportCanvas.width = totalCw * pixelScale;
+  exportCanvas.height = totalCh * pixelScale;
   const exportCtx = exportCanvas.getContext('2d');
   await drawTooltip(exportCtx, model, pixelScale);
 
@@ -857,10 +876,10 @@ document.getElementById('downloadGifBtn').addEventListener('click', async () => 
   btn.disabled = true;
 
   const model = computeTooltipModel();
-  const { cw, ch } = model;
+  const { totalCw, totalCh } = model;
   const pixelScale = parseInt(document.getElementById('pixelScale').value, 10);
-  const width = cw * pixelScale;
-  const height = ch * pixelScale;
+  const width = totalCw * pixelScale;
+  const height = totalCh * pixelScale;
 
   const numFrames = 30;
   const frames = [];
@@ -913,10 +932,10 @@ document.getElementById('downloadApngBtn').addEventListener('click', async () =>
   setTimeout( async () => {
     try {
       const model = computeTooltipModel();
-      const { cw, ch } = model;
+      const { totalCw, totalCh } = model;
       const pixelScale = parseInt(document.getElementById('pixelScale').value, 10);
-      const width = cw * pixelScale;
-      const height = ch * pixelScale;
+      const width = totalCw * pixelScale;
+      const height = totalCh * pixelScale;
 
       const numFrames = 30;
       const frames = [];
@@ -989,10 +1008,10 @@ document.getElementById('downloadWebpBtn').addEventListener('click', async () =>
 
   try {
     const model = computeTooltipModel();
-    const { cw, ch } = model;
+    const { totalCw, totalCh } = model;
     const pixelScale = parseInt(document.getElementById('pixelScale').value, 10);
-    const width = cw * pixelScale;
-    const height = ch * pixelScale;
+    const width = totalCw * pixelScale;
+    const height = totalCh * pixelScale;
 
     const numFrames = 30;
     const delayMs = 50;
@@ -1045,6 +1064,89 @@ document.getElementById('downloadWebpBtn').addEventListener('click', async () =>
   } finally {
     btn.textContent = originalText;
     btn.disabled = false;
+  }
+});
+
+// if you're stalking my code yes this is super ugly i know but i really cba
+const STATS_TO_OLD = {
+  '\uE010': '\u2764', // Health
+  '\uE008': '\u2748', // Defense
+  '\uE00D': '\u2741', // Strength
+  '\uE022': '\u2726', // Speed
+  '\uE02C': '\u2623', // Crit Chance
+  '\uE007': '\u2620', // Crit Damage
+  '\uE003': '\u270E', // Intelligence
+  '\uE01A': '\u272F', // Magic Find
+  '\uE013': '\u2663', // Pet Luck
+  '\uE002': '\u0E51', // Ability Damage
+  '\uE001': '\u2694', // Bonus Attack Speed
+  '\uE00B': '\u2AFD', // Ferocity
+  '\uE011': '\u2763', // Health Regen
+  '\uE028': '\u2668', // Vitality
+  '\uE012': '\u2668', // Heat / Heat Resistance
+  '\uE027': '\u2742', // True Defense
+  '\uE017': '\u02AC', // Overflow Mana
+  '\uE015': '\u2E15', // Mining Speed
+  '\uE01C': '\u2727', // Pristine
+  '\uE00C': '\u2602', // Fishing Speed
+  '\uE053': '\u2618', // Mining / Mining Fortune
+  '\uE051': '\u2618', // Farming / Farming Fortune
+  '\uE054': '\u2618', // Foraging / Foraging Fortune
+};
+
+function toOldStatGlyphs(text) {
+  return Array.from(text, ch => STATS_TO_OLD[ch] ?? ch).join('');
+}
+
+function modelToDiscordAnsi(model) {
+  const showFooter = document.getElementById('showFooter').checked;
+  const isRecombobulated = document.getElementById('isRecombobulated').checked;
+  const useOldStats = document.getElementById('ansiOldStats').checked;
+  const lastIdx = model.allLines.length - 1;
+
+  const lines = model.allLines.map((segs, idx) => {
+    if (showFooter && isRecombobulated && idx === lastIdx) {
+      segs = segs.filter(seg => !seg.obfuscated).map(seg => ({ ...seg }));
+      if (segs.length) {
+        segs[0].text = segs[0].text.trimStart();
+        segs[segs.length - 1].text = segs[segs.length - 1].text.trimEnd();
+      }
+    }
+
+    let out = '';
+    let prevCode = null;
+    for (const seg of segs) {
+      const { r, g, b } = hexToRgb(seg.color);
+      const code = `\x1b[${seg.bold ? '1;' : ''}${seg.underline ? '4;' : ''}38;2;${r};${g};${b}m`;
+      if (code !== prevCode) {
+        if (prevCode !== null) out += '\x1b[0m';
+        out += code;
+        prevCode = code;
+      }
+      out += useOldStats ? toOldStatGlyphs(seg.text) : seg.text;
+    }
+    if (prevCode !== null) out += '\x1b[0m';
+    return out;
+  });
+
+  return '```ansi\n' + lines.join('\n') + '\n```';
+}
+
+document.getElementById('copyAnsiBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const originalText = btn.textContent;
+
+  try {
+    const text = modelToDiscordAnsi(computeTooltipModel());
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = originalText; }, 1500);
+    if (text.length > 2000) {
+      alert(`Copied, but it's ${text.length} characters, over Discord's 2000-character limit (4000 with Nitro).`);
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Copy Failed: ' + err.message);
   }
 });
 
@@ -1318,6 +1420,227 @@ function parseSNBT(str) {
   return parseValue();
 }
 
+let currentSideImage = null;
+const HEAD_YAW_DEG = 45;
+const HEAD_PITCH_DEG = 24;
+
+function renderSkinHead(skinImg, size = 256, yawDeg = HEAD_YAW_DEG, pitchDeg = HEAD_PITCH_DEG) {
+  const f = skinImg.width / 64;
+  const out = document.createElement('canvas');
+  out.width = size;
+  out.height = size;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const yaw = yawDeg * Math.PI / 180;
+  const pitch = pitchDeg * Math.PI / 180;
+  const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+  const sinP = Math.sin(pitch), cosP = Math.cos(pitch);
+
+  const projVec = (x, y, z) => [
+    x * cosY + z * sinY,
+    -y * cosP + (-x * sinY + z * cosY) * sinP
+  ];
+
+  const HAT_SCALE = 1.125;
+
+  const xs = [], ys = [];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const [px, py] = projVec(sx * HAT_SCALE / 2, sy * HAT_SCALE / 2, sz * HAT_SCALE / 2);
+    xs.push(px);
+    ys.push(py);
+  }
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const S = size / Math.max(maxX - minX, maxY - minY);
+  const offX = size / 2 - ((minX + maxX) / 2) * S;
+  const offY = size / 2 - ((minY + maxY) / 2) * S;
+
+  const layers = [
+    { scale: 1,         front: [8, 8],  right: [0, 8],  top: [8, 0] },
+    { scale: HAT_SCALE, front: [40, 8], right: [32, 8], top: [40, 0] }
+  ];
+
+  function faceCanvas(origin, shade) {
+    const fc = document.createElement('canvas');
+    fc.width = 8;
+    fc.height = 8;
+    const fctx = fc.getContext('2d');
+    fctx.imageSmoothingEnabled = false;
+    fctx.drawImage(skinImg, origin[0] * f, origin[1] * f, 8 * f, 8 * f, 0, 0, 8, 8);
+    if (shade > 0) {
+      fctx.globalCompositeOperation = 'source-atop';
+      fctx.fillStyle = `rgba(0, 0, 0, ${shade})`;
+      fctx.fillRect(0, 0, 8, 8);
+    }
+    return fc;
+  }
+
+  function drawFace(fc, origin, u, v) {
+    const [ex, ey] = projVec(...origin);
+    const [ux, uy] = projVec(...u);
+    const [vx, vy] = projVec(...v);
+    ctx.setTransform(ux * S / 8, uy * S / 8, vx * S / 8, vy * S / 8, ex * S + offX, ey * S + offY);
+    ctx.drawImage(fc, -0.06, -0.06, 8.12, 8.12);
+  }
+
+  for (const layer of layers) {
+    const L = layer.scale;
+    const h = L / 2;
+    drawFace(faceCanvas(layer.top, 0), [-h, h, -h], [L, 0, 0], [0, 0, L]);
+    drawFace(faceCanvas(layer.front, 0.12), [-h, h, h], [L, 0, 0], [0, -L, 0]);
+    drawFace(faceCanvas(layer.right, 0.28), [-h, h, -h], [0, 0, L], [0, -L, 0]);
+  }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return out;
+}
+
+function initSideImageControls() {
+  const typeSelect = document.getElementById('sideImageType');
+  const playerRow = document.getElementById('sidePlayerRow');
+  const customRow = document.getElementById('sideCustomRow');
+  const skinRow = document.getElementById('sideSkinRow');
+  const settingsRow = document.getElementById('sideImageSettingsRow');
+  const yawInput = document.getElementById('sideHeadYaw');
+  const pitchInput = document.getElementById('sideHeadPitch');
+  let currentSkinImg = null;
+
+  const playerNameInput = document.getElementById('sidePlayerName');
+  const customFileInput = document.getElementById('sideCustomFile');
+  const skinFileInput = document.getElementById('sideSkinFile');
+
+  function updateVisibility() {
+    const val = typeSelect.value;
+    playerRow.style.display = val === 'player' ? 'flex' : 'none';
+    customRow.style.display = val === 'custom' ? 'flex' : 'none';
+    skinRow.style.display = val === 'skin' ? 'flex' : 'none';
+    settingsRow.style.display = val !== 'none' ? 'flex' : 'none';
+    settingsRow.querySelectorAll('.side-setting-skin').forEach(el => {
+      el.style.display = val === 'skin' ? 'flex' : 'none';
+    });
+  }
+
+  function readAngle(input, fallback, min, max) {
+    const n = parseFloat(input.value);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
+
+  function renderCurrentSkin() {
+    if (!currentSkinImg) return;
+    currentSideImage = renderSkinHead(
+      currentSkinImg,
+      256,
+      readAngle(yawInput, HEAD_YAW_DEG, -180, 180),
+      readAngle(pitchInput, HEAD_PITCH_DEG, -90, 90)
+    );
+    render();
+  }
+
+  typeSelect.addEventListener('change', () => {
+    updateVisibility();
+    handleImageChange();
+  });
+
+  function handleImageChange() {
+    const val = typeSelect.value;
+    if (val === 'none') {
+      currentSideImage = null;
+      render();
+    } else if (val === 'player') {
+      fetchPlayerHead();
+    } else if (val === 'skin') {
+      loadSkinFile();
+    } else if (val === 'custom') {
+      loadCustomFile();
+    }
+  }
+
+function fetchPlayerHead() {
+  const username = document.getElementById('sidePlayerName')?.value.trim();
+
+  if (!username) {
+    currentSideImage = null;
+    render();
+    return;
+  }
+
+  const url = `https://mc-heads.net/head/${encodeURIComponent(username)}/256`;
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    currentSideImage = img;
+    render();
+  };
+  img.onerror = () => {
+    console.warn(`Failed to fetch 3D head for user: ${username}`);
+    currentSideImage = null;
+    render();
+  };
+  img.src = url;
+}
+
+  function loadSkinFile() {
+    const file = skinFileInput.files[0];
+    if (!file) {
+      currentSkinImg = null;
+      currentSideImage = null;
+      render();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        if (img.width < 64 || img.width !== img.height && img.width !== img.height * 2) {
+          console.warn('Skin should be 64x64 or 64x32 (or an HD multiple of those).');
+          alert('That does not look like a Minecraft skin (expected 64x64 or 64x32).');
+          currentSkinImg = null;
+          currentSideImage = null;
+          render();
+        } else {
+          currentSkinImg = img;
+          renderCurrentSkin();
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function loadCustomFile() {
+    const file = customFileInput.files[0];
+    if (!file) {
+      currentSideImage = null;
+      render();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        currentSideImage = img;
+        render();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  playerNameInput.addEventListener('input', fetchPlayerHead);
+  customFileInput.addEventListener('change', loadCustomFile);
+  skinFileInput.addEventListener('change', loadSkinFile);
+  yawInput.addEventListener('input', renderCurrentSkin);
+  pitchInput.addEventListener('input', renderCurrentSkin);
+
+  ['sideImageSize', 'sideImageGap'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', render);
+  });
+}
+
+initSideImageControls();
+
 function importFromJson(jsonString) {
   try {
     const parseOne = (str) => {
@@ -1530,6 +1853,8 @@ const GLYPH_DATA = [
   { char: '', name: 'Bonus Pest Chance', category: 'stats' },
   { char: '', name: 'Foraging / Foraging Fortune', category: 'stats' },
   { char: '', name: 'Sweep', category: 'stats' },
+  { char: '', name: 'Timber', category: 'stats' },
+  { char: '', name: 'Hunting / Hunting Fortune', category: 'stats' },
   { char: '☯', name: 'Wisdom', category: 'stats' },
   { char: '', name: 'Rift Mana Regen', category: 'stats' },
   { char: '', name: 'Rift Damage', category: 'stats' },
@@ -1538,7 +1863,6 @@ const GLYPH_DATA = [
   { char: '', name: '???', category: 'stats' },
   { char: '', name: '???', category: 'stats' },
   { char: '', name: '???', category: 'stats' },
-
 
   { char: '', name: 'Combat', category: 'skills' },
   { char: '', name: 'Farming', category: 'skills' },
@@ -1590,6 +1914,7 @@ const GLYPH_DATA = [
   { char: '', name: 'Arthropod', category: 'mobs' },
   { char: '', name: 'Construct', category: 'mobs' },
   { char: '', name: 'Cubic', category: 'mobs' },
+  { char: '', name: 'Critter', category: 'mobs' },
   { char: '', name: 'Elusive', category: 'mobs' },
   { char: '', name: 'Ender', category: 'mobs' },
   { char: '', name: 'Frozen', category: 'mobs' },
@@ -1603,9 +1928,29 @@ const GLYPH_DATA = [
   { char: '', name: 'Skeletal', category: 'mobs' },
   { char: '', name: 'Spooky', category: 'mobs' },
   { char: '', name: 'Subterranean', category: 'mobs' },
+  { char: '', name: 'Timid', category: 'mobs' },
   { char: '', name: 'Undead', category: 'mobs' },
   { char: '', name: 'Wither', category: 'mobs' },
   { char: '', name: 'Woodland', category: 'mobs' },
+
+  { char: '', name: 'Acid Rain', category: 'weather' },
+  { char: '', name: 'Ashfall', category: 'weather' },
+  { char: '', name: 'Blizzard', category: 'weather' },
+  { char: '', name: 'Blossoming', category: 'weather' },
+  { char: '', name: 'Breeze', category: 'weather' },
+  { char: '', name: 'Voidstorm', category: 'weather' },
+  { char: '', name: 'Wispfall', category: 'weather' },
+  { char: '', name: 'Hellstorm', category: 'weather' },
+  { char: '', name: 'Mist', category: 'weather' },
+  { char: '', name: 'Moonfall', category: 'weather' },
+  { char: '', name: 'Rain', category: 'weather' },
+  { char: '', name: 'Blooming', category: 'weather' },
+  { char: '', name: 'Rockfall', category: 'weather' },
+  { char: '', name: 'Smog', category: 'weather' },
+  { char: '', name: 'Snowstorm', category: 'weather' },
+  { char: '', name: 'Thunderstorm', category: 'weather' },
+  { char: '', name: 'Tropical Rain', category: 'weather' },
+  { char: '', name: '???', category: 'weather' },
 
   { char: '᠅', name: 'Mithril/Gemstone Powder', category: 'symbols' },
   { char: '', name: 'Left Arrow', category: 'symbols' },
@@ -1621,6 +1966,9 @@ const GLYPH_DATA = [
   { char: '◆', name: 'Rune Symbol', category: 'symbols' },
   { char: '✿', name: 'Dye Symbol', category: 'symbols' },
   { char: '⦾', name: 'Power Scroll', category: 'symbols' },
+  { char: '', name: 'Scorpius Guilty', category: 'symbols' },
+  { char: '', name: 'Scorpius Innocent', category: 'symbols' },
+  { char: '', name: 'Scorpius Voted', category: 'symbols' },
   { char: '🥺', name: 'Plead', category: 'symbols' }
 ];
 
